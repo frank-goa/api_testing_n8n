@@ -1,0 +1,511 @@
+openapi: 3.0.0
+info:
+  title: API Practice Project
+  description: Express API for learning Postman, Newman, JWT, and cookie-based auth
+  version: 1.0.0
+  contact:
+    name: frank-goa
+    url: https://github.com/frank-goa/API_testing_using_postman
+
+servers:
+  - url: http://localhost:3000
+    description: Local development server
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: JWT token in Authorization header
+    CookieAuth:
+      type: apiKey
+      in: cookie
+      name: sessionId
+      description: Session cookie (httpOnly)
+
+  schemas:
+    Student:
+      type: object
+      required:
+        - id
+        - name
+        - age
+        - email
+        - isActive
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Alice
+        age:
+          type: integer
+          example: 21
+        email:
+          type: string
+          format: email
+          example: alice@example.com
+        isActive:
+          type: boolean
+          example: true
+
+    StudentInput:
+      type: object
+      required:
+        - name
+        - age
+        - email
+        - isActive
+      properties:
+        name:
+          type: string
+        age:
+          type: integer
+          minimum: 1
+        email:
+          type: string
+          format: email
+        isActive:
+          type: boolean
+
+    LoginRequest:
+      type: object
+      required:
+        - username
+        - password
+      properties:
+        username:
+          type: string
+          example: testuser
+        password:
+          type: string
+          example: password123
+
+    JwtLoginResponse:
+      type: object
+      properties:
+        message:
+          type: string
+        token:
+          type: string
+          description: JWT token (expires in 1h)
+        howToUse:
+          type: string
+
+    AuthUser:
+      type: object
+      properties:
+        message:
+          type: string
+        user:
+          type: object
+          properties:
+            username:
+              type: string
+            role:
+              type: string
+
+    StudentList:
+      type: object
+      properties:
+        count:
+          type: integer
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Student'
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+        details:
+          oneOf:
+            - type: array
+              items:
+                type: string
+            - type: string
+
+paths:
+  /health:
+    get:
+      summary: Health check
+      tags:
+        - Health
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: ok
+                  timestamp:
+                    type: string
+                    format: date-time
+
+  /test/headers:
+    get:
+      summary: Echo request headers
+      tags:
+        - Testing
+      responses:
+        '200':
+          description: Echoed headers
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  headers:
+                    type: object
+
+  /test/set-cookie:
+    get:
+      summary: Set a demo cookie
+      tags:
+        - Testing
+      responses:
+        '200':
+          description: Cookie set
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+
+  /test/get-cookies:
+    get:
+      summary: Get parsed cookies
+      tags:
+        - Testing
+      responses:
+        '200':
+          description: Cookies object
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  cookies:
+                    type: object
+
+  /auth/login-jwt:
+    post:
+      summary: Login and receive JWT
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JwtLoginResponse'
+        '400':
+          description: Missing username or password
+        '401':
+          description: Invalid credentials
+
+  /auth/me:
+    get:
+      summary: Get authenticated user info (JWT)
+      tags:
+        - Auth
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: User info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+        '401':
+          description: Unauthorized
+
+  /auth/login-cookie:
+    post:
+      summary: Login and receive session cookie
+      tags:
+        - Auth
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Login successful, sessionId cookie set
+          headers:
+            Set-Cookie:
+              schema:
+                type: string
+        '400':
+          description: Missing username or password
+        '401':
+          description: Invalid credentials
+
+  /auth/me-cookie:
+    get:
+      summary: Get authenticated user info (Cookie)
+      tags:
+        - Auth
+      security:
+        - CookieAuth: []
+      responses:
+        '200':
+          description: User info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+        '401':
+          description: Unauthorized
+
+  /auth/logout-cookie:
+    post:
+      summary: Logout and clear session cookie
+      tags:
+        - Auth
+      responses:
+        '200':
+          description: Logged out
+
+  /students:
+    get:
+      summary: List all students
+      tags:
+        - Students
+      responses:
+        '200':
+          description: List of students
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StudentList'
+
+    post:
+      summary: Create a new student (JWT required)
+      tags:
+        - Students
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentInput'
+      responses:
+        '201':
+          description: Student created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  student:
+                    $ref: '#/components/schemas/Student'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+        '409':
+          description: Email already exists
+
+  /students/{id}:
+    get:
+      summary: Get student by ID
+      tags:
+        - Students
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Student object
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Student'
+        '400':
+          description: Invalid ID (not a number)
+        '404':
+          description: Student not found
+
+    put:
+      summary: Replace student entirely (JWT required)
+      tags:
+        - Students
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StudentInput'
+      responses:
+        '200':
+          description: Student updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  student:
+                    $ref: '#/components/schemas/Student'
+        '400':
+          description: Invalid ID or validation error
+        '401':
+          description: Unauthorized
+        '404':
+          description: Student not found
+        '409':
+          description: Email conflict
+
+    patch:
+      summary: Partially update student (JWT required)
+      tags:
+        - Students
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name:
+                  type: string
+                age:
+                  type: integer
+                  minimum: 1
+                email:
+                  type: string
+                  format: email
+                isActive:
+                  type: boolean
+      responses:
+        '200':
+          description: Student partially updated
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  student:
+                    $ref: '#/components/schemas/Student'
+        '400':
+          description: Invalid field or ID
+        '401':
+          description: Unauthorized
+        '404':
+          description: Student not found
+        '409':
+          description: Email conflict
+
+    delete:
+      summary: Delete student (JWT required)
+      tags:
+        - Students
+      security:
+        - BearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Student deleted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  student:
+                    $ref: '#/components/schemas/Student'
+        '400':
+          description: Invalid ID
+        '401':
+          description: Unauthorized
+        '404':
+          description: Student not found
+
+  /students/protected/jwt-only:
+    get:
+      summary: Test JWT-protected route
+      tags:
+        - Students
+      security:
+        - BearerAuth: []
+      responses:
+        '200':
+          description: Protected endpoint
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+        '401':
+          description: Unauthorized
+
+  /students/protected/cookie-only:
+    get:
+      summary: Test cookie-protected route
+      tags:
+        - Students
+      security:
+        - CookieAuth: []
+      responses:
+        '200':
+          description: Protected endpoint
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthUser'
+        '401':
+          description: Unauthorized
