@@ -5,6 +5,7 @@ const cookieParser = require("cookie-parser");
 const cors = require("cors");
 const jwt = require("jsonwebtoken");
 const path = require("path");
+const fs = require("fs");
 
 const studentsRouter = require("./routes/students");
 
@@ -238,6 +239,37 @@ app.use((req, res, next) => {
     pathTried: req.originalUrl,
     method: req.method,
   });
+});
+
+// ====== REPORTS ENDPOINT (for n8n compatibility) ======
+// Accepts POST /reports with JSON body and writes to `reports/` directory
+app.post('/reports', (req, res) => {
+  try {
+    const payload = req.body || {};
+    // Ensure reports directory exists
+    const reportsDir = path.join(__dirname, 'reports');
+    if (!fs.existsSync(reportsDir)) {
+      fs.mkdirSync(reportsDir, { recursive: true });
+    }
+
+    const date = new Date();
+    const isoDate = date.toISOString().split('T')[0];
+    const timestamp = date.toISOString().replace(/[:.]/g, '-');
+    const filename = `n8n_test_report_${isoDate}_${timestamp}.json`;
+    const filePath = path.join(reportsDir, filename);
+
+    fs.writeFile(filePath, JSON.stringify(payload, null, 2), (err) => {
+      if (err) {
+        console.error('Failed to write report file', err);
+        return res.status(500).json({ error: 'Failed to write report file', details: err.message });
+      }
+
+      res.status(201).json({ message: 'Report saved', path: `/reports/${filename}` });
+    });
+  } catch (err) {
+    console.error('Error in /reports handler', err);
+    res.status(500).json({ error: 'Internal error', details: err.message });
+  }
 });
 
 // ====== GENERIC ERROR HANDLER ======

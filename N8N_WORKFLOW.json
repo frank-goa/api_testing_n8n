@@ -1,0 +1,360 @@
+{
+  "name": "Student API Automation Workflow",
+  "description": "Complete automation workflow for testing Student API with LM Studio AI analysis",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "1",
+      "name": "Start - Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [250, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://localhost:3000/health",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      },
+      "id": "2",
+      "name": "Health Check",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [450, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3000/auth/login",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyContentType": "json",
+        "body": "{\"username\": \"admin\", \"password\": \"password123\"}"
+      },
+      "id": "3",
+      "name": "Get JWT Token",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [650, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://localhost:3000/students",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      },
+      "id": "4",
+      "name": "Get All Students",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [450, 450]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://localhost:3000/students",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $node[\"Get JWT Token\"].json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyContentType": "json",
+        "body": "{\"name\": \"Test Student\", \"age\": 20, \"email\": \"test@example.com\", \"isActive\": true}"
+      },
+      "id": "5",
+      "name": "Create Student",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [650, 450]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "http://localhost:3000/students/{{ $node[\"Create Student\"].json.data.id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      },
+      "id": "6",
+      "name": "Get Student by ID",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [850, 450]
+    },
+    {
+      "parameters": {
+        "method": "PUT",
+        "url": "http://localhost:3000/students/{{ $node[\"Get Student by ID\"].json.id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $node[\"Get JWT Token\"].json.token }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyContentType": "json",
+        "body": "{\"name\": \"Test Student Updated\", \"age\": 21, \"email\": \"test.updated@example.com\", \"isActive\": true}"
+      },
+      "id": "7",
+      "name": "Update Student",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1050, 450]
+    },
+    {
+      "parameters": {
+        "method": "DELETE",
+        "url": "http://localhost:3000/students/{{ $node[\"Get Student by ID\"].json.id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer {{ $node[\"Get JWT Token\"].json.token }}"
+            }
+          ]
+        }
+      },
+      "id": "8",
+      "name": "Delete Student",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [1250, 450]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:1234/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer test"
+            }
+          ]
+        },
+        "sendBody": true,
+        "bodyContentType": "json",
+        "body": "{\"model\": \"llama-2-7b-chat\", \"messages\": [{\"role\": \"user\", \"content\": \"Generate a brief test report summary for the following API automation results: Health Check: OK, Created student ID: {{ $node[\\\"Create Student\\\"].json.data.id }}, Get all students returned {{ $node[\\\"Get All Students\\\"].json.count }} records, Updated student successfully, Deleted student successfully. Provide a 2-3 line summary and any recommendations.\"}]}"
+      },
+      "id": "9",
+      "name": "AI Analysis - LM Studio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 3,
+      "position": [450, 600]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "testResults",
+              "value": "{\"timestamp\": \"{{ $now.toISO() }}\", \"healthCheck\": {{ $node[\"Health Check\"].json | jsonStringify }}, \"studentCount\": {{ $node[\"Get All Students\"].json.count }}, \"studentCreated\": {{ $node[\"Create Student\"].json.data | jsonStringify }}, \"studentUpdated\": {{ $node[\"Update Student\"].json | jsonStringify }}, \"deleteStatus\": {{ $node[\"Delete Student\"].json.success }}, \"aiAnalysis\": {{ $node[\"AI Analysis - LM Studio\"].json.choices[0].message.content | jsonStringify }}}"
+            }
+          ]
+        }
+      },
+      "id": "10",
+      "name": "Compile Test Results",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 1,
+      "position": [650, 600]
+    },
+    {
+      "parameters": {
+        "fileName": "n8n_test_report_{{ $now.toISO().split('T')[0] }}.json",
+        "fileContent": "{{ JSON.stringify($node[\"Compile Test Results\"].json, null, 2) }}",
+        "options": {}
+      },
+      "id": "11",
+      "name": "Save Report to File",
+      "type": "n8n-nodes-base.writeLocalFile",
+      "typeVersion": 1,
+      "position": [850, 600]
+    }
+  ],
+  "connections": {
+    "1": {
+      "main": [
+        [
+          {
+            "node": "2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "2": {
+      "main": [
+        [
+          {
+            "node": "3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "3": {
+      "main": [
+        [
+          {
+            "node": "4",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "4": {
+      "main": [
+        [
+          {
+            "node": "5",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "5": {
+      "main": [
+        [
+          {
+            "node": "6",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "6": {
+      "main": [
+        [
+          {
+            "node": "7",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "7": {
+      "main": [
+        [
+          {
+            "node": "8",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "8": {
+      "main": [
+        [
+          {
+            "node": "9",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "9": {
+      "main": [
+        [
+          {
+            "node": "10",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "10": {
+      "main": [
+        [
+          {
+            "node": "11",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "d1234567-e89b-12d3-a456-426614174000",
+  "id": null,
+  "meta": {
+    "instanceId": "d1234567-e89b-12d3-a456-426614174000"
+  },
+  "tags": [
+    "api-testing",
+    "automation",
+    "student-api",
+    "postman",
+    "ai-analysis"
+  ]
+}
